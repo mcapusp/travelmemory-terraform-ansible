@@ -1,0 +1,22 @@
+---
+# Application
+app_repo: https://github.com/UnpredictablePrashant/TravelMemory.git
+# Fixed commit, so that every run deploys the same tested code
+app_version: 93e41e28f78ea78eb19c6a1a74083d4bd1b5a192
+app_user: travelmemory
+app_dir: /opt/travelmemory
+app_port: 3001
+node_major_version: 24
+
+# Addresses (taken from the inventory made by Terraform)
+web_public_ip: "{{ hostvars['web-server'].ansible_host }}"
+web_private_ip: "{{ hostvars['web-server'].private_ip }}"
+db_private_ip: "{{ hostvars['db-server'].private_ip }}"
+
+# MongoDB (passwords come from the encrypted vault.yml)
+mongo_version: "8.0"
+mongo_db_name: travelmemory
+mongo_admin_user: siteAdmin
+mongo_admin_password: "{{ vault_mongo_admin_password }}"
+mongo_app_user: travel_app
+mongo_app_password: "{{ vault_mongo_app_password }}"

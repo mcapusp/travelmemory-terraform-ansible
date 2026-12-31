@@ -1,0 +1,76 @@
+---
+- name: Wait until the first boot setup of the server is finished
+  ansible.builtin.command: cloud-init status --wait
+  register: common_cloud_init
+  changed_when: false
+  failed_when: common_cloud_init.rc not in [0, 2]
+
+- name: Update all packages
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: dist
+
+- name: Install basic packages
+  ansible.builtin.apt:
+    name:
+      - acl
+      - curl
+      - git
+      - gnupg
+      - python3-debian
+      - ufw
+      - unattended-upgrades
+    state: present
+
+- name: Turn on automatic security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+# ---------- SSH hardening ----------
+- name: Harden SSH (keys only, no root login)
+  ansible.builtin.template:
+    src: 00-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload SSH
+
+# ---------- Firewall (UFW) ----------
+- name: Allow SSH to the web server
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+  when: "'web' in group_names"
+
+- name: Allow HTTP to the web server
+  community.general.ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+  when: "'web' in group_names"
+
+- name: Allow SSH and MongoDB to the database server, only from the web server
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+    from_ip: "{{ web_private_ip }}"
+  loop:
+    - "22"
+    - "27017"
+  when: "'database' in group_names"
+
+- name: Block all other incoming traffic and turn the firewall on
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

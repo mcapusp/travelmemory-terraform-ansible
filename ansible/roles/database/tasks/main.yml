@@ -1,0 +1,61 @@
+---
+- name: Add the official MongoDB repository
+  ansible.builtin.deb822_repository:
+    name: mongodb-org-{{ mongo_version }}
+    types: deb
+    uris: https://repo.mongodb.org/apt/ubuntu
+    suites: "{{ ansible_facts['distribution_release'] }}/mongodb-org/{{ mongo_version }}"
+    components: multiverse
+    architectures: amd64
+    signed_by: https://pgp.mongodb.com/server-{{ mongo_version }}.asc
+
+- name: Install MongoDB
+  ansible.builtin.apt:
+    name: mongodb-org
+    state: present
+    update_cache: true
+
+- name: Write the MongoDB configuration (login required, private IP only)
+  ansible.builtin.template:
+    src: mongod.conf.j2
+    dest: /etc/mongod.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart MongoDB
+
+- name: Start MongoDB and enable it at boot
+  ansible.builtin.systemd_service:
+    name: mongod
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Restart MongoDB now if the configuration changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until MongoDB is ready
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 27017
+    timeout: 60
+
+- name: Copy the script that creates the database users
+  ansible.builtin.copy:
+    src: create-users.js
+    dest: /root/create-users.js
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Create the MongoDB admin user and application user
+  ansible.builtin.command: mongosh --quiet --nodb --file /root/create-users.js
+  environment:
+    ADMIN_USER: "{{ mongo_admin_user }}"
+    ADMIN_PASSWORD: "{{ mongo_admin_password }}"
+    APP_DB: "{{ mongo_db_name }}"
+    APP_USER: "{{ mongo_app_user }}"
+    APP_PASSWORD: "{{ mongo_app_password }}"
+  register: database_users
+  changed_when: "'CREATED' in database_users.stdout"
+  no_log: true

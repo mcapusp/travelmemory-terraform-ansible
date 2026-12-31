@@ -1,0 +1,19 @@
+---
+# Main playbook. Run with:  ansible-playbook site.yml --ask-vault-pass
+- name: Prepare and harden both servers
+  hosts: all
+  become: true
+  roles:
+    - common
+
+- name: Set up the MongoDB server
+  hosts: database
+  become: true
+  roles:
+    - database
+
+- name: Set up the web server and deploy TravelMemory
+  hosts: web
+  become: true
+  roles:
+    - web
