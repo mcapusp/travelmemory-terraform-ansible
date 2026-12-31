@@ -15,7 +15,7 @@ Terraform creates the AWS infrastructure. Ansible sets up two Ubuntu servers and
 | `ansible/roles/common` | Updates, SSH hardening and firewall on both servers |
 | `ansible/roles/database` | MongoDB with login and users |
 | `ansible/roles/web` | Node.js, Nginx, Express backend and React frontend |
-| `screenshots/` | Screenshots of the working application (added after the AWS deployment) |
+| `screenshots/` | Screenshots of the working application on AWS |
 
 ## What you need
 
